@@ -15,6 +15,14 @@
   --text-muted: #64748b;
 }
 
+/* Override SDK light background */
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background: #070b14 !important;
+}
+
 /* ── Dashboard Layout ── */
 .dashboard {
   max-width: 1440px;
