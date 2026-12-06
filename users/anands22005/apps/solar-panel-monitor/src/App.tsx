@@ -1,373 +1,483 @@
-import { useState, useEffect, useMemo } from "react";
-import {
-  ResponsiveContainer, PieChart, Pie, Cell,
-  BarChart, Bar, LineChart, Line, AreaChart, Area,
-  XAxis, YAxis, Tooltip, CartesianGrid, Legend,
-  RadialBarChart, RadialBar, ComposedChart
-} from "recharts";
+import { useState, useEffect } from "react";
 import "./styles.css";
 
-// Generate realistic solar monitoring data
-function generatePanelData() {
-  const panels = [];
-  for (let i = 1; i <= 24; i++) {
-    const efficiency = 75 + Math.random() * 20;
-    const power = 300 + Math.random() * 150;
-    const voltage = 35 + Math.random() * 10;
-    const current = 8 + Math.random() * 4;
-    const temp = 25 + Math.random() * 20;
-    panels.push({
-      id: `P${i.toString().padStart(2, "0")}`,
-      efficiency: +efficiency.toFixed(1),
-      power: +power.toFixed(0),
-      voltage: +voltage.toFixed(1),
-      current: +current.toFixed(1),
-      temp: +temp.toFixed(0),
-      status: efficiency > 85 ? "optimal" : efficiency > 70 ? "normal" : "warning",
-    });
-  }
-  return panels;
-}
+/* ──────────────────────────────────────────────
+   Voltage Gauge SVG
+   ────────────────────────────────────────────── */
+function VoltageGauge({ value, max, unit }: { value: number; max: number; unit: string }) {
+  const radius = 55;
+  const circumference = Math.PI * radius;
+  const pct = Math.min(value / max, 1);
+  const offset = circumference * (1 - pct);
+  const angle = -180 + pct * 180;
 
-function generateHourlyData() {
-  const hours = [];
-  for (let i = 0; i < 24; i++) {
-    const sunFactor = Math.max(0, Math.sin((i - 6) * Math.PI / 12));
-    const noise = 0.9 + Math.random() * 0.2;
-    hours.push({
-      time: `${i.toString().padStart(2, "0")}:00`,
-      power: Math.round(sunFactor * 8500 * noise),
-      energy: +(sunFactor * 8.5 * noise).toFixed(1),
-      efficiency: +(80 + Math.random() * 15).toFixed(1),
-    });
-  }
-  return hours;
-}
-
-function generateWeeklyData() {
-  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  return days.map((day) => ({
-    day,
-    energy: +(45 + Math.random() * 25).toFixed(1),
-    target: 55,
-  }));
-}
-
-function generateMonthlyData() {
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
-  return months.map((month) => ({
-    month,
-    production: +(1200 + Math.random() * 400).toFixed(0),
-    consumption: +(800 + Math.random() * 300).toFixed(0),
-    grid: +(200 + Math.random() * 150).toFixed(0),
-  }));
-}
-
-// Status distribution for donut chart
-function getStatusDistribution(panels: any[]) {
-  const optimal = panels.filter((p) => p.status === "optimal").length;
-  const normal = panels.filter((p) => p.status === "normal").length;
-  const warning = panels.filter((p) => p.status === "warning").length;
-  return [
-    { name: "Optimal", value: optimal, color: "#00e676" },
-    { name: "Normal", value: normal, color: "#ffd700" },
-    { name: "Warning", value: warning, color: "#ff5252" },
-  ];
-}
-
-// Panel efficiency distribution for heatmap
-function generateEfficiencyHeatmap() {
-  const data = [];
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 6; col++) {
-      data.push({
-        panel: `P${(row * 6 + col + 1).toString().padStart(2, "0")}`,
-        row: row + 1,
-        col: col + 1,
-        efficiency: +(70 + Math.random() * 25).toFixed(1),
-      });
-    }
-  }
-  return data;
-}
-
-export default function App() {
-  const panelData = useMemo(() => generatePanelData(), []);
-  const hourlyData = useMemo(() => generateHourlyData(), []);
-  const weeklyData = useMemo(() => generateWeeklyData(), []);
-  const monthlyData = useMemo(() => generateMonthlyData(), []);
-  const heatmapData = useMemo(() => generateEfficiencyHeatmap(), []);
-  const statusData = useMemo(() => getStatusDistribution(panelData), [panelData]);
-
-  const [live, setLive] = useState({
-    totalPower: 7842,
-    totalEnergy: 62.4,
-    avgEfficiency: 87.3,
-    batteryLevel: 78,
-    gridExport: 1240,
-    co2Saved: 28.6,
-  });
-
-  useEffect(() => {
-    const iv = setInterval(() => {
-      setLive((prev) => ({
-        totalPower: Math.round(prev.totalPower + (Math.random() - 0.5) * 200),
-        totalEnergy: +(prev.totalEnergy + Math.random() * 0.1).toFixed(1),
-        avgEfficiency: +(prev.avgEfficiency + (Math.random() - 0.5) * 0.5).toFixed(1),
-        batteryLevel: Math.min(100, Math.max(0, prev.batteryLevel + (Math.random() - 0.5) * 2)),
-        gridExport: Math.round(prev.gridExport + (Math.random() - 0.5) * 50),
-        co2Saved: +(prev.co2Saved + Math.random() * 0.05).toFixed(1),
-      }));
-    }, 3000);
-    return () => clearInterval(iv);
-  }, []);
-
-  const totalPanels = panelData.length;
-  const optimalPanels = panelData.filter((p) => p.status === "optimal").length;
+  const getColor = () => {
+    if (pct < 0.3) return "#ff3d3d";
+    if (pct < 0.6) return "#ff8c00";
+    return "#00e676";
+  };
 
   return (
-    <main className="dashboard">
-      {/* Header */}
-      <header className="dash-header">
-        <div>
-          <h1>Solar Panel Monitor</h1>
-          <p>Real-time performance analytics — Array #1 • 24 Panels • 8.5 kWp</p>
-        </div>
-        <div className="header-stats">
-          <div className="header-stat">
-            <span className="stat-label">Total Power</span>
-            <span className="stat-value">{live.totalPower} W</span>
-          </div>
-          <div className="header-stat">
-            <span className="stat-label">Today</span>
-            <span className="stat-value">{live.totalEnergy} kWh</span>
-          </div>
-          <div className="header-stat">
-            <span className="stat-label">Efficiency</span>
-            <span className="stat-value">{live.avgEfficiency}%</span>
-          </div>
-        </div>
-      </header>
+    <svg viewBox="0 0 160 100" width="100%" height="100%">
+      <path d={`M 20 85 A ${radius} ${radius} 0 0 1 140 85`} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="10" />
+      <path
+        d={`M 20 85 A ${radius} ${radius} 0 0 1 140 85`}
+        fill="none"
+        stroke={getColor()}
+        strokeWidth="10"
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={offset}
+        style={{ filter: `drop-shadow(0 0 6px ${getColor()})`, transition: "stroke-dashoffset 1s ease" }}
+      />
+      <line
+        x1="80" y1="85"
+        x2={80 + 45 * Math.cos((angle * Math.PI) / 180)}
+        y2={85 + 45 * Math.sin((angle * Math.PI) / 180)}
+        stroke="#fff" strokeWidth="2" strokeLinecap="round"
+      />
+      <circle cx="80" cy="85" r="4" fill={getColor()} />
+      <text x="80" y="68" textAnchor="middle" fontSize="20" fontWeight="800" fill="#fff">{value}</text>
+      <text x="80" y="95" textAnchor="middle" fontSize="9" fill="#94a3b8">{unit}</text>
+    </svg>
+  );
+}
 
-      {/* Top Row - Key Metrics */}
-      <div className="grid-row">
-        {/* Panel Status Distribution */}
-        <div className="card">
-          <div className="card-title">Panel Status Distribution</div>
-          <div className="chart-container">
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie data={statusData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" label={({ name, value }) => `${name}: ${value}`}>
-                  {statusData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="metric-center">
-              <div className="metric-value">{totalPanels}</div>
-              <div className="metric-label">Total</div>
-            </div>
-          </div>
-        </div>
+/* ──────────────────────────────────────────────
+   PCB Circuit Board Visual
+   ────────────────────────────────────────────── */
+function PCBVisual({ voltage, current }: { voltage: number; current: number }) {
+  return (
+    <div className="pcb-visual">
+      {/* PCB Traces */}
+      <div className="pcb-trace" style={{ top: 20, left: 10, width: 60, height: 2 }} />
+      <div className="pcb-trace" style={{ top: 20, left: 10, width: 2, height: 40 }} />
+      <div className="pcb-trace" style={{ top: 60, left: 10, width: 80, height: 2 }} />
+      <div className="pcb-trace" style={{ top: 30, left: 100, width: 2, height: 50 }} />
+      <div className="pcb-trace" style={{ top: 80, left: 50, width: 100, height: 2 }} />
+      <div className="pcb-trace" style={{ top: 20, left: 150, width: 2, height: 60 }} />
+      <div className="pcb-trace" style={{ top: 100, left: 10, width: 120, height: 2 }} />
+      <div className="pcb-trace" style={{ top: 40, left: 180, width: 50, height: 2 }} />
 
-        {/* Panel Efficiency Heatmap */}
-        <div className="card wide">
-          <div className="card-title">Panel Efficiency Heatmap</div>
-          <div className="heatmap-grid">
-            {heatmapData.map((cell) => {
-              const color = cell.efficiency > 90 ? "#00e676" : cell.efficiency > 80 ? "#ffd700" : cell.efficiency > 70 ? "#ff8c00" : "#ff5252";
-              return (
-                <div key={cell.panel} className="heatmap-cell" style={{ background: color }} title={`${cell.panel}: ${cell.efficiency}%`}>
-                  {cell.panel}
-                </div>
-              );
-            })}
-          </div>
-          <div className="heatmap-legend">
-            <span className="legend-item"><span className="legend-color" style={{ background: "#00e676" }} /> Optimal (&gt;90%)</span>
-            <span className="legend-item"><span className="legend-color" style={{ background: "#ffd700" }} /> Normal (80-90%)</span>
-            <span className="legend-item"><span className="legend-color" style={{ background: "#ff8c00" }} /> Low (70-80%)</span>
-            <span className="legend-item"><span className="legend-color" style={{ background: "#ff5252" }} /> Warning (&lt;70%)</span>
-          </div>
-        </div>
+      {/* Main MCU Chip */}
+      <div className="pcb-chip" style={{ top: 30, left: 40, width: 50, height: 30 }}>
+        ATmega328
+      </div>
 
-        {/* System Health Gauges */}
-        <div className="card">
-          <div className="card-title">System Health</div>
-          <div className="gauge-grid">
-            <div className="gauge-item">
-              <ResponsiveContainer width="100%" height={100}>
-                <RadialBarChart cx="50%" cy="50%" innerRadius="70%" outerRadius="90%" data={[{ value: live.batteryLevel, fill: live.batteryLevel > 70 ? "#00e676" : "#ffd700" }]} startAngle={180} endAngle={0}>
-                  <RadialBar dataKey="value" cornerRadius={5} background={{ fill: "rgba(255,255,255,0.05)" }} />
-                </RadialBarChart>
-              </ResponsiveContainer>
-              <div className="gauge-label">Battery</div>
-              <div className="gauge-value">{live.batteryLevel.toFixed(0)}%</div>
-            </div>
-            <div className="gauge-item">
-              <ResponsiveContainer width="100%" height={100}>
-                <RadialBarChart cx="50%" cy="50%" innerRadius="70%" outerRadius="90%" data={[{ value: live.avgEfficiency, fill: live.avgEfficiency > 85 ? "#00e676" : "#ffd700" }]} startAngle={180} endAngle={0}>
-                  <RadialBar dataKey="value" cornerRadius={5} background={{ fill: "rgba(255,255,255,0.05)" }} />
-                </RadialBarChart>
-              </ResponsiveContainer>
-              <div className="gauge-label">Efficiency</div>
-              <div className="gauge-value">{live.avgEfficiency.toFixed(1)}%</div>
-            </div>
-          </div>
+      {/* Voltage Regulator */}
+      <div className="pcb-chip" style={{ top: 80, left: 20, width: 30, height: 16 }}>
+        LM7805
+      </div>
+
+      {/* RTC Module */}
+      <div className="pcb-chip" style={{ top: 70, left: 120, width: 40, height: 20 }}>
+        DS3231
+      </div>
+
+      {/* ADC Chip */}
+      <div className="pcb-chip" style={{ top: 10, left: 130, width: 35, height: 16 }}>
+        ADS1115
+      </div>
+
+      {/* LEDs */}
+      <div className="pcb-led green" style={{ top: 15, left: 20 }} />
+      <div className="pcb-led blue" style={{ top: 15, left: 35 }} />
+      <div className="pcb-led red" style={{ top: 15, left: 50 }} />
+
+      {/* Resistors */}
+      <div className="pcb-resistor" style={{ top: 50, left: 100 }} />
+      <div className="pcb-resistor" style={{ top: 50, left: 130 }} />
+      <div className="pcb-resistor" style={{ top: 50, left: 160 }} />
+
+      {/* Capacitors */}
+      <div className="pcb-capacitor" style={{ top: 100, left: 140 }} />
+      <div className="pcb-capacitor" style={{ top: 100, left: 155 }} />
+      <div className="pcb-capacitor" style={{ top: 100, left: 170 }} />
+
+      {/* Connector - Panel Input */}
+      <div className="pcb-connector" style={{ top: 10, left: 5 }}>
+        <div className="pcb-pin" />
+        <div className="pcb-pin" />
+        <div className="pcb-pin" />
+        <div className="pcb-pin" />
+      </div>
+
+      {/* Connector - USB */}
+      <div className="pcb-connector" style={{ bottom: 10, right: 10, width: 30, height: 12 }}>
+        <div className="pcb-pin" style={{ height: 6 }} />
+        <div className="pcb-pin" style={{ height: 6 }} />
+        <div className="pcb-pin" style={{ height: 6 }} />
+        <div className="pcb-pin" style={{ height: 6 }} />
+      </div>
+
+      {/* Live data overlay */}
+      <div style={{
+        position: "absolute",
+        bottom: 8,
+        left: 8,
+        fontSize: "0.55rem",
+        color: "#00e676",
+        fontFamily: "monospace",
+        background: "rgba(0,0,0,0.5)",
+        padding: "3px 6px",
+        borderRadius: 4,
+      }}>
+        V:{voltage.toFixed(1)}V | I:{current.toFixed(1)}A
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────
+   RTC Clock
+   ────────────────────────────────────────────── */
+function RTCClock() {
+  const [time, setTime] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const formatTime = (d: Date) =>
+    d.toLocaleTimeString("en-US", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+  const formatDate = (d: Date) =>
+    d.toLocaleDateString("en-US", { weekday: "short", year: "numeric", month: "short", day: "numeric" });
+
+  return (
+    <div className="rtc-clock">
+      <div className="rtc-time">{formatTime(time)}</div>
+      <div className="rtc-date">{formatDate(time)}</div>
+      <div className="rtc-sync">
+        <span className="rtc-sync-dot" />
+        <span>NTP Synced • DS3231 ±2ppm</span>
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────
+   Main App
+   ────────────────────────────────────────────── */
+export default function App() {
+  const [voltage, setVoltage] = useState(38.5);
+  const [current, setCurrent] = useState(9.2);
+  const [soiling, setSoiling] = useState(12);
+  const [temperature, setTemperature] = useState(42);
+  const [efficiency, setEfficiency] = useState(94.2);
+  const [irradiance, setIrradiance] = useState(980);
+
+  // Simulate live sensor data
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setVoltage((v) => +(v + (Math.random() - 0.5) * 0.6).toFixed(1));
+      setCurrent((c) => +(c + (Math.random() - 0.5) * 0.2).toFixed(1));
+      setTemperature((t) => Math.round(t + (Math.random() - 0.5) * 1.5));
+      setSoiling((s) => Math.max(0, Math.min(100, +(s + (Math.random() - 0.5) * 0.3).toFixed(1))));
+      setIrradiance((i) => Math.round(i + (Math.random() - 0.5) * 15));
+    }, 2000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    setEfficiency(+(97 - soiling * 0.3 + (Math.random() - 0.5) * 0.5).toFixed(1));
+  }, [soiling]);
+
+  const power = +(voltage * current).toFixed(0);
+
+  // Energy particles for animation
+  const particles = Array.from({ length: 10 }, (_, i) => ({
+    left: 35 + Math.random() * 30,
+    delay: i * 0.4,
+    duration: 1.2 + Math.random() * 0.8,
+    size: 2 + Math.random() * 3,
+  }));
+
+  // Sun rays
+  const sunRays = Array.from({ length: 12 }, (_, i) => ({
+    angle: i * 30,
+    length: 25 + Math.random() * 20,
+    delay: i * 0.15,
+  }));
+
+  return (
+    <main className="page">
+      {/* Hero Header */}
+      <div className="hero-header">
+        <h1>☀ Solar Panel Monitoring System</h1>
+        <p>Real-time voltage threshold • soiling analysis • RTC module — Live from your panel</p>
+      </div>
+
+      {/* KPI Row */}
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <div className="kpi-icon">⚡</div>
+          <div className="kpi-value">{voltage} <span className="kpi-unit">V</span></div>
+          <div className="kpi-label">Panel Voltage</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-icon">🔌</div>
+          <div className="kpi-value">{current} <span className="kpi-unit">A</span></div>
+          <div className="kpi-label">Current Output</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-icon">💡</div>
+          <div className="kpi-value">{power} <span className="kpi-unit">W</span></div>
+          <div className="kpi-label">Power Output</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-icon">🌡</div>
+          <div className="kpi-value">{temperature} <span className="kpi-unit">°C</span></div>
+          <div className="kpi-label">Cell Temp</div>
         </div>
       </div>
 
-      {/* Second Row - Charts */}
-      <div className="grid-row">
-        {/* Power Output 24h */}
-        <div className="card wide">
-          <div className="card-title">Power Output — 24 Hours</div>
-          <div className="chart-container">
-            <ResponsiveContainer width="100%" height={220}>
-              <AreaChart data={hourlyData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="powerGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ffd700" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#ffd700" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                <XAxis dataKey="time" stroke="#64748b" fontSize={11} />
-                <YAxis stroke="#64748b" fontSize={11} />
-                <Tooltip contentStyle={{ background: "rgba(15,23,42,0.95)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px" }} />
-                <Area type="monotone" dataKey="power" stroke="#ffd700" fill="url(#powerGradient)" strokeWidth={2} />
-              </AreaChart>
-            </ResponsiveContainer>
+      {/* Main System Layout: Panel + Circuit Board */}
+      <div className="system-layout">
+        {/* Solar Panel Scene */}
+        <div className="panel-scene">
+          {/* Status Badge */}
+          <div className="status-badge">
+            <span className="status-dot" />
+            <span className="status-text">System Active</span>
           </div>
-        </div>
 
-        {/* Weekly Energy Production */}
-        <div className="card">
-          <div className="card-title">Weekly Energy Production</div>
-          <div className="chart-container">
-            <ResponsiveContainer width="100%" height={220}>
-              <ComposedChart data={weeklyData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                <XAxis dataKey="day" stroke="#64748b" fontSize={11} />
-                <YAxis stroke="#64748b" fontSize={11} />
-                <Tooltip contentStyle={{ background: "rgba(15,23,42,0.95)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px" }} />
-                <Bar dataKey="energy" fill="#7c4dff" radius={[4, 4, 0, 0]} />
-                <Line type="monotone" dataKey="target" stroke="#ff5252" strokeWidth={2} strokeDasharray="5 5" dot={false} />
-                <Legend />
-              </ComposedChart>
-            </ResponsiveContainer>
+          {/* Sun */}
+          <div className="sun-container">
+            <div className="sun-core" />
+            <div className="sun-rays">
+              {sunRays.map((ray, i) => (
+                <div
+                  key={i}
+                  className="sun-ray"
+                  style={{
+                    transform: `rotate(${ray.angle}deg)`,
+                    height: `${ray.length}px`,
+                    animationDelay: `${ray.delay}s`,
+                  }}
+                />
+              ))}
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Third Row - More Charts */}
-      <div className="grid-row">
-        {/* Monthly Production vs Consumption */}
-        <div className="card wide">
-          <div className="card-title">Monthly Production vs Consumption</div>
-          <div className="chart-container">
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={monthlyData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                <XAxis dataKey="month" stroke="#64748b" fontSize={11} />
-                <YAxis stroke="#64748b" fontSize={11} />
-                <Tooltip contentStyle={{ background: "rgba(15,23,42,0.95)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px" }} />
-                <Bar dataKey="production" stackId="a" fill="#00e676" />
-                <Bar dataKey="consumption" stackId="a" fill="#1e90ff" />
-                <Bar dataKey="grid" fill="#ff8c00" />
-                <Legend />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+          {/* Energy Particles */}
+          {particles.map((p, i) => (
+            <div
+              key={i}
+              className="energy-particle"
+              style={{
+                left: `${p.left}%`,
+                top: "18%",
+                width: `${p.size}px`,
+                height: `${p.size}px`,
+                animationDelay: `${p.delay}s`,
+                animationDuration: `${p.duration}s`,
+              }}
+            />
+          ))}
 
-        {/* Panel Performance Table */}
-        <div className="card">
-          <div className="card-title">Panel Performance</div>
-          <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Panel</th>
-                  <th>Power</th>
-                  <th>Eff.</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {panelData.slice(0, 8).map((panel) => (
-                  <tr key={panel.id}>
-                    <td>{panel.id}</td>
-                    <td>{panel.power} W</td>
-                    <td>{panel.efficiency}%</td>
-                    <td>
-                      <span className={`status-badge ${panel.status}`}>
-                        {panel.status}
-                      </span>
-                    </td>
-                  </tr>
+          {/* Solar Panel Assembly */}
+          <div className="panel-assembly">
+            <div className="panel-frame">
+              <div className="panel-cells">
+                {Array.from({ length: 24 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="solar-cell"
+                    style={{ animationDelay: `${i * 0.1}s` }}
+                  />
                 ))}
-              </tbody>
-            </table>
+              </div>
+            </div>
+            <div className="panel-stand" />
+          </div>
+
+          {/* Wires from panel */}
+          <div className="wire wire-red wire-pulse" style={{ bottom: "16%", left: "42%", width: 3, height: 40, transform: "rotate(15deg)" }} />
+          <div className="wire wire-black wire-pulse" style={{ bottom: "16%", left: "46%", width: 3, height: 40, transform: "rotate(10deg)" }} />
+
+          {/* Ground */}
+          <div className="ground-strip" />
+
+          {/* Bottom labels */}
+          <div style={{ position: "absolute", bottom: 4, left: 12, color: "#94a3b8", fontSize: "0.65rem" }}>
+            ☀ Irradiance: {irradiance} W/m²
+          </div>
+          <div style={{ position: "absolute", bottom: 4, right: 12, color: "#94a3b8", fontSize: "0.65rem" }}>
+            ⚡ {power}W generating
+          </div>
+        </div>
+
+        {/* Circuit Board */}
+        <div className="circuit-board">
+          <div className="circuit-header">
+            <div className="circuit-icon">🔧</div>
+            <div>
+              <div className="circuit-title">Monitoring Circuit</div>
+              <div className="circuit-subtitle">ATmega328P + ADS1115 + DS3231</div>
+            </div>
+          </div>
+
+          <PCBVisual voltage={voltage} current={current} />
+
+          {/* Component Legend */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, fontSize: "0.65rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#94a3b8" }}>
+              <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#00e676", boxShadow: "0 0 6px #00e676" }} />
+              Power LED
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#94a3b8" }}>
+              <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#1e90ff", boxShadow: "0 0 6px #1e90ff" }} />
+              Data Active
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#94a3b8" }}>
+              <div style={{ width: 20, height: 6, background: "linear-gradient(90deg,#8d6e63,#a1887f,#8d6e63)", borderRadius: 2 }} />
+              Resistors
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#94a3b8" }}>
+              <div style={{ width: 10, height: 14, background: "#2196f3", borderRadius: 2, border: "1px solid #1565c0" }} />
+              Capacitors
+            </div>
+          </div>
+
+          {/* Mini readings */}
+          <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+            {[
+              { label: "Voc", value: "45.2V", color: "#ff8c00" },
+              { label: "Isc", value: "9.8A", color: "#1e90ff" },
+              { label: "Pmax", value: `${power}W`, color: "#00e676" },
+            ].map((item) => (
+              <div key={item.label} style={{
+                background: "rgba(255,255,255,0.04)",
+                borderRadius: 8,
+                padding: "6px 8px",
+                textAlign: "center",
+              }}>
+                <div style={{ fontSize: "0.55rem", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em" }}>{item.label}</div>
+                <div style={{ fontSize: "0.85rem", fontWeight: 700, color: item.color, marginTop: 2 }}>{item.value}</div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* Bottom Row - Additional Metrics */}
-      <div className="grid-row">
-        {/* Energy Flow */}
-        <div className="card">
-          <div className="card-title">Energy Flow</div>
-          <div className="flow-metrics">
-            <div className="flow-item">
-              <div className="flow-icon">☀</div>
-              <div className="flow-data">
-                <div className="flow-label">Solar Input</div>
-                <div className="flow-value">{live.totalPower} W</div>
+      {/* Detail Cards */}
+      <div className="detail-grid">
+        {/* Voltage Threshold */}
+        <div className="detail-card voltage">
+          <div className="card-header">
+            <div className="card-icon-box">⚡</div>
+            <div>
+              <h3 className="card-title">Voltage Threshold</h3>
+              <p className="card-subtitle">MPPT operating range</p>
+            </div>
+          </div>
+          <div className="voltage-gauge">
+            <VoltageGauge value={voltage} max={60} unit="Volts" />
+          </div>
+          <div className="voltage-params">
+            <div className="v-param">
+              <div className="v-param-label">Voc (Open Circuit)</div>
+              <div className="v-param-value">45.2 V</div>
+            </div>
+            <div className="v-param">
+              <div className="v-param-label">Vmp (Max Power)</div>
+              <div className="v-param-value">{voltage} V</div>
+            </div>
+            <div className="v-param">
+              <div className="v-param-label">Min Threshold</div>
+              <div className="v-param-value" style={{ color: "#ff8c00" }}>30.0 V</div>
+            </div>
+            <div className="v-param">
+              <div className="v-param-label">Max Threshold</div>
+              <div className="v-param-value" style={{ color: "#ff3d3d" }}>48.0 V</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Soiling Analysis */}
+        <div className="detail-card soiling">
+          <div className="card-header">
+            <div className="card-icon-box">🧹</div>
+            <div>
+              <h3 className="card-title">Soiling Analysis</h3>
+              <p className="card-subtitle">Panel cleanliness monitor</p>
+            </div>
+          </div>
+          <div className="soiling-visual">
+            <div className="soiling-dust" />
+            {/* Mini panel cells */}
+            <div style={{
+              position: "absolute",
+              inset: 0,
+              display: "grid",
+              gridTemplateColumns: "repeat(6, 1fr)",
+              gridTemplateRows: "repeat(3, 1fr)",
+              gap: 2,
+              padding: 6,
+            }}>
+              {Array.from({ length: 18 }).map((_, i) => (
+                <div key={i} style={{
+                  background: "linear-gradient(135deg, #1a237e, #283593)",
+                  borderRadius: 1,
+                  opacity: 0.7 + Math.random() * 0.3,
+                }} />
+              ))}
+            </div>
+          </div>
+          <div className="soiling-bar-container">
+            <div className="soiling-bar-label">
+              <span>Cleanliness</span>
+              <span>{(100 - soiling).toFixed(1)}%</span>
+            </div>
+            <div className="soiling-bar-track">
+              <div className="soiling-bar-fill" style={{ width: `${100 - soiling}%` }} />
+            </div>
+          </div>
+          <div className="soiling-stats">
+            <div className="soil-stat">
+              <div className="soil-stat-label">Soiling Loss</div>
+              <div className={`soil-stat-value ${soiling < 5 ? "good" : soiling < 15 ? "warn" : "bad"}`}>
+                {soiling.toFixed(1)}%
               </div>
             </div>
-            <div className="flow-item">
-              <div className="flow-icon">🔋</div>
-              <div className="flow-data">
-                <div className="flow-label">Battery</div>
-                <div className="flow-value">{live.batteryLevel.toFixed(0)}%</div>
-              </div>
-            </div>
-            <div className="flow-item">
-              <div className="flow-icon">⚡</div>
-              <div className="flow-data">
-                <div className="flow-label">Grid Export</div>
-                <div className="flow-value">{live.gridExport} W</div>
-              </div>
-            </div>
-            <div className="flow-item">
-              <div className="flow-icon">🌿</div>
-              <div className="flow-data">
-                <div className="flow-label">CO₂ Saved</div>
-                <div className="flow-value">{live.co2Saved} kg</div>
+            <div className="soil-stat">
+              <div className="soil-stat-label">Efficiency</div>
+              <div className={`soil-stat-value ${efficiency > 90 ? "good" : efficiency > 80 ? "warn" : "bad"}`}>
+                {efficiency}%
               </div>
             </div>
           </div>
         </div>
 
-        {/* Voltage & Current */}
-        <div className="card wide">
-          <div className="card-title">Voltage & Current Trends</div>
-          <div className="chart-container">
-            <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={hourlyData.slice(6, 20)} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                <XAxis dataKey="time" stroke="#64748b" fontSize={11} />
-                <YAxis yAxisId="v" stroke="#ff8c00" fontSize={11} />
-                <YAxis yAxisId="a" orientation="right" stroke="#1e90ff" fontSize={11} />
-                <Tooltip contentStyle={{ background: "rgba(15,23,42,0.95)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px" }} />
-                <Line yAxisId="v" type="monotone" dataKey="power" stroke="#ff8c00" strokeWidth={2} dot={false} name="Power (W)" />
-                <Line yAxisId="a" type="monotone" dataKey="efficiency" stroke="#1e90ff" strokeWidth={2} dot={false} name="Efficiency (%)" />
-                <Legend />
-              </LineChart>
-            </ResponsiveContainer>
+        {/* RTC Module */}
+        <div className="detail-card rtc">
+          <div className="card-header">
+            <div className="card-icon-box">🕐</div>
+            <div>
+              <h3 className="card-title">RTC Module</h3>
+              <p className="card-subtitle">Real-Time Clock sync</p>
+            </div>
+          </div>
+          <RTCClock />
+          <div className="rtc-details">
+            <div className="rtc-detail">
+              <div className="rtc-detail-label">Module</div>
+              <div className="rtc-detail-value">DS3231</div>
+            </div>
+            <div className="rtc-detail">
+              <div className="rtc-detail-label">Accuracy</div>
+              <div className="rtc-detail-value">±2 ppm</div>
+            </div>
+            <div className="rtc-detail">
+              <div className="rtc-detail-label">Log Interval</div>
+              <div className="rtc-detail-value">5 min</div>
+            </div>
+            <div className="rtc-detail">
+              <div className="rtc-detail-label">Backup</div>
+              <div className="rtc-detail-value">CR2032</div>
+            </div>
           </div>
         </div>
       </div>
