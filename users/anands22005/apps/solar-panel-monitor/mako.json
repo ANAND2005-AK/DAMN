@@ -1,0 +1,8 @@
+{
+  "id": "6b1566bbf759395e02e40a46",
+  "schemaVersion": 1,
+  "title": "Solar Panel Monitor",
+  "description": "Interactive solar panel dashboard showcasing voltage threshold, soiling ratio, RTC details with animated working solar panel visualization",
+  "entry": "src/main.tsx",
+  "bindings": []
+}
