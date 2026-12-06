@@ -6,6 +6,11 @@ import {
 } from "recharts";
 import "./styles.css";
 
+// Debug: simple test render
+function DebugTest() {
+  return <div style={{ background: 'red', color: 'white', padding: '20px', fontSize: '24px' }}>TEST RENDER WORKING</div>;
+}
+
 /* ──────────────────────────────────────────────
    Simulated Data Generators
    ────────────────────────────────────────────── */
@@ -280,6 +285,9 @@ function ChartTooltip({ active, payload, label, formatter }: {
    Main App
    ────────────────────────────────────────────── */
 export default function App() {
+  return <DebugTest />;
+  // Temporarily disabled for debugging
+  /*
   const hourlyData = useMemo(() => generateHourlyData(), []);
   const weeklyData = useMemo(() => generateWeeklyData(), []);
   const soilingTrend = useMemo(() => generateSoilingTrend(), []);
@@ -575,4 +583,5 @@ export default function App() {
       </section>
     </main>
   );
+  */
 }
