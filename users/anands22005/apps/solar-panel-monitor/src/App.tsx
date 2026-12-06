@@ -1,22 +1,32 @@
-import "./styles.css";
+import {
+  Card,
+  KpiRow,
+  KpiTile,
+  PageHeader,
+  RefreshAllButton,
+} from "@makoai/app-sdk/ui";
 
-// Debug: simple test render with explicit visible styles
+// Mako's house dashboard kit — see node_modules/@makoai/app-sdk/README.md.
 export default function App() {
   return (
-    <div style={{ 
-      background: 'red', 
-      color: 'yellow', 
-      padding: '40px', 
-      fontSize: '32px',
-      fontWeight: 'bold',
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      zIndex: 99999
-    }}>
-      TEST RENDER WORKING - IF YOU SEE THIS, REACT IS RENDERING
-    </div>
+    <main className="page">
+      <PageHeader
+        title="Solar Panel Monitor"
+        subtitle="Built with Mako Apps — edit src/App.tsx to get started."
+        actions={<RefreshAllButton bindings={__APP_BINDING_NAMES__} />}
+      />
+      <KpiRow>
+        <KpiTile label="Your first KPI" value="—" hint="Add a binding, then useDuckDB()" />
+      </KpiRow>
+      <Card
+        title="Getting started"
+        description="Data comes from bindings/<name>.sql. Query it with useDuckDB('select … from <name> where …'): filters and totals run in SQL, one query per panel."
+      >
+        <p className="muted">
+          The theme tokens (--background, --brand, --chart-1…) and the kit
+          come from @makoai/app-sdk: style with the tokens, reuse the kit.
+        </p>
+      </Card>
+    </main>
   );
 }
