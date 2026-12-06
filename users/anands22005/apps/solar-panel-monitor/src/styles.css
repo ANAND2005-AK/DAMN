@@ -16,11 +16,28 @@
 }
 
 /* Override SDK light background */
-html, body, #root {
+html, body, #root, #root > div, #root > div > div {
   margin: 0;
   padding: 0;
   min-height: 100vh;
   background: #070b14 !important;
+}
+
+/* Override SDK theme variables for dark mode */
+:root {
+  --background: #070b14 !important;
+  --card: rgba(15, 23, 42, 0.75) !important;
+  --foreground: #f1f5f9 !important;
+  --muted: rgba(255,255,255,0.05) !important;
+  --muted-foreground: #64748b !important;
+  --border: rgba(255,255,255,0.08) !important;
+}
+
+/* Ensure dashboard fills the viewport */
+.dashboard {
+  min-height: 100vh;
+  width: 100%;
+  background: linear-gradient(180deg, #070b14 0%, #0d1321 30%, #111827 60%, #0f172a 100%) !important;
 }
 
 /* ── Dashboard Layout ── */
